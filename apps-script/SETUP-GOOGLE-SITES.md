@@ -20,6 +20,9 @@ Each teacher sets up their own copy, so each teacher's courses stay in their own
 5. Click **appsscript.json**, select everything in it, and replace it with the contents of `appsscript.json` from this folder.
 6. Click **Code.gs**, select everything in it, and replace it with the contents of `Code.gs` from this folder.
 7. Click **Save** (the disk icon).
+8. **Approve Classbook's permissions.** In the toolbar, pick **authorize** in the function menu next to **Debug**, then click **Run**. When Google asks, choose your school account. If it says **"Google hasn't verified this app"**, click **Advanced → Go to Classbook (unsafe)**. Then click **Allow**. The log under the code should say *Classbook is set up for you@school…*. You're approving a script you made, which is why Google shows that warning.
+
+   If you made a copy of a colleague's script, do this step too.
 
 ## 2. Turn it on (3 minutes)
 
@@ -29,14 +32,14 @@ Each teacher sets up their own copy, so each teacher's courses stay in their own
    - **Description:** Classbook
    - **Execute as:** Me
    - **Who has access:** Anyone within *your school*
-4. Click **Deploy**, then **Authorize access**, and choose your school account.
-5. If Google says **"Google hasn't verified this app"**, click **Advanced**, then **Go to Classbook (unsafe)**. This appears because the script is yours rather than from the Google Workspace Marketplace.
-6. Review the permissions and click **Allow**. Classbook can see only the files it makes (not the rest of your Drive), read Slides decks you import, and read calendars you pick.
-7. Copy the **Web app URL**. It ends in `/exec`.
+4. Click **Deploy**. If Google asks you to authorize again, do it the same way as in step 1.8.
+5. Copy the **Web app URL**. It ends in `/exec`.
+
+Classbook can see only the files it makes (not the rest of your Drive), read Slides decks you import, and read calendars you pick.
 
 ## 3. Open Classbook and add your course (2 minutes)
 
-Open the Web app URL. You're signed in already, so there's no sign-in step.
+Open the Web app URL. You're signed in already, so there's no sign-in step. If you're signed in to more than one Google account in your browser, open it in a window where only your school account is signed in (an Incognito window works), so Google knows it's you.
 
 - **Bring in your Google Slides agenda:** course menu → **Import from Google Slides**, then paste the deck's link.
 - **Or** course menu → **Import course file**, or start with **New course**.
@@ -68,6 +71,7 @@ To stay on one version instead, add the app to your script: in the editor click 
 
 - **Students see "You need access" or a Google sign-in page.** Check that **Who has access** is set to everyone in your school, and that students are signed in to their school account. To change the setting: **Deploy → Manage deployments → ✏ → Who has access**.
 - **"The Google Drive API (or Slides, or Calendar) isn't turned on".** In the editor, click **+** next to **Services** and add **Drive API**, **Google Slides API** and **Google Calendar API**. Save, then try again.
-- **The script asks you to sign in or authorize again.** Run any function once from the editor, such as `getLogoSet`, and click **Allow**.
+- **"Classbook couldn't open" or "Google Drive error 401".** Run **authorize** from the editor (step 1.8) and click **Allow**, then reload. Do the same after you paste a new version of Code.gs.
+- **You see the student page instead of the editor.** Google didn't recognize you as the owner. This usually means you're signed in to several Google accounts; use an Incognito window with only your school account. The bottom of the "couldn't open" page shows which account Google saw.
 - **The deploy dialog doesn't offer "Anyone within your school", or students are blocked.** Your district may limit Apps Script web apps. Ask your Google Workspace admin to let staff share Apps Script web apps with everyone in the school.
 - **Students see a course you didn't mean to share.** Click **Share** on it and uncheck **Show this course to students**.

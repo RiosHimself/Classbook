@@ -17,6 +17,11 @@ var DRIVE = 'https://www.googleapis.com/drive/v3';
 
 /** Serves the page: the app plus who's looking (teacher or student) and which course a link points to. */
 function doGet(e) {
+  try { return page_(e); }
+  catch (err) { return problemPage_(err); }
+}
+
+function page_(e) {
   var p = (e && e.parameter) || {};
   var me = isTeacher_();
   var info = {
@@ -27,6 +32,7 @@ function doGet(e) {
     day: /^[\w-]{1,40}$/.test(p.d || '') ? p.d : '',
     courses: me ? [] : listStudentCourses()
   };
+  // (listStudentCourses throws if Drive refuses the teacher's credentials; doGet then shows what to do.)
   var html = appHtml_().replace('/*__CLASSBOOK_GAS__*/', 'window.CLASSBOOK_GAS = ' + JSON.stringify(info).replace(/</g, '\\u003c') + ';');
   return HtmlService.createHtmlOutput(html)
     .setTitle('Classbook')
@@ -72,7 +78,35 @@ function getLogoSet() {
   return Utilities.base64Encode(r.getContent());
 }
 
+/**
+ * Run this once from the editor (pick "authorize" next to Debug, then click Run) after pasting or updating the code.
+ * It makes Google ask for every permission Classbook needs, then checks that Drive answers. See the log below the code.
+ */
+function authorize() {
+  var about = drive_('/about?fields=user(emailAddress)');
+  Logger.log('Classbook is set up for ' + about.user.emailAddress + '. Google Drive answered, so you can open the web app now.');
+  UrlFetchApp.fetch(LOGO_URL, { muteHttpExceptions: true });
+  return about.user.emailAddress;
+}
+
 /* ---------- helpers (names ending in _ can't be called from the page) ---------- */
+
+/** A plain page that says what went wrong and what to do, in place of Google's bare error. */
+function problemPage_(err) {
+  var msg = String((err && err.message) || err), you = '', owner = '';
+  try { you = Session.getActiveUser().getEmail(); } catch (e) { /* not available */ }
+  try { owner = Session.getEffectiveUser().getEmail(); } catch (e) { /* not available */ }
+  var tips = [];
+  if (/\b401\b|invalid authentication|authorization|permission/i.test(msg)) tips.push('The teacher who owns this Classbook needs to approve its permissions once: open the script at script.google.com, choose <b>authorize</b> in the function menu next to <b>Debug</b>, click <b>Run</b>, and click <b>Allow</b>. Then reload this page.');
+  if (!you) tips.push('Google didn’t say which account you’re signed in with. If you’re signed in to more than one Google account, open this page in an Incognito window, or a browser profile with only your school account.');
+  if (/Couldn’t load Classbook/.test(msg)) tips.push('The script couldn’t download the app from GitHub. Add the app to the script instead: in the editor click <b>+ → HTML</b>, name it <b>Classbook</b>, and paste in Classbook.html.');
+  if (!tips.length) tips.push('Reload the page. If it keeps happening, send this message to the teacher who set up Classbook.');
+  var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var html = '<div style="font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 20px;color:#1f2430">' +
+    '<h1 style="font-size:24px">Classbook couldn’t open</h1>' + tips.map(function (t) { return '<p>' + t + '</p>'; }).join('') +
+    '<p style="color:#5b6372;font-size:14px">Signed in as: ' + esc(you || 'unknown') + '<br>Classbook runs as: ' + esc(owner || 'unknown') + '<br>Details: ' + esc(msg.slice(0, 300)) + '</p></div>';
+  return HtmlService.createHtmlOutput(html).setTitle('Classbook').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
 
 /** True when the visitor is the account the web app runs as. Works for visitors in the same Google Workspace domain. */
 function isTeacher_() {
