@@ -1,0 +1,17 @@
+# Build output (python3 build.py recreates it)
+dist/
+*.zip
+
+# Your own settings: project IDs and keys for your deployment
+config.js
+
+# Python and test leftovers
+__pycache__/
+*.pyc
+test-results/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
