@@ -82,7 +82,7 @@
     open: LS.get('classbook.open', {}),
     sDayOpen: {}, sUnitOpen: {},
     present: null, history: {}, saveState: 'Saved', shared: null, sharedError: null,
-    shareToken: params.get('s'), shareDay: params.get('d'), sidebarOpen: false
+    shareToken: params.get('s') || (window.CLASSBOOK_GAS || {}).share || null, shareDay: params.get('d') || (window.CLASSBOOK_GAS || {}).day || null, sidebarOpen: false
   };
   // The course being edited, or undefined.
   const course = () => state.courses.find(c => c.id === state.courseId);
@@ -215,6 +215,7 @@
       if (!('DecompressionStream' in window)) throw new Error('old browser');
       return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     };
+    if (!inl && window.ClassbookGas) { const b64 = await window.ClassbookGas.run('getLogoSet'); const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return JSON.parse(await gz(u)); }
     if (inl) { const bin = atob(inl.textContent.trim()); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return JSON.parse(await gz(u)); }
     try { const r = await fetch('data/simple-icons.bin'); if (!r.ok) throw new Error(r.status); return JSON.parse(await gz(await r.arrayBuffer())); }
     catch (e) { const r = await fetch('data/simple-icons.json'); if (!r.ok) throw new Error(r.status); return r.json(); } // older browsers: the uncompressed copy
@@ -227,7 +228,7 @@
       SI_INDEX = { list, version: data.version, bySlug: Object.fromEntries(list.map(x => [x.s, x])) };
       document.querySelectorAll('[data-sipend]').forEach(el => { const ref = 'c:' + el.dataset.sipend; if (LOGOS[el.dataset.sipend]) el.outerHTML = iconHTML(ref); });
       return SI_INDEX;
-    }).catch(e => { siLoading = null; throw new Error('Couldn’t load the logo set. Make sure the data folder was uploaded with the site.'); }));
+    }).catch(e => { siLoading = null; throw new Error(window.ClassbookGas ? 'Couldn’t load the logo set (' + e.message + '). The logos you already use still show.' : 'Couldn’t load the logo set. Make sure the data folder was uploaded with the site.'); }));
   }
   // A logo that isn't saved in the course yet (pasted from another course, say): load the set in the background to draw it.
   let siNeedTimer = null;
@@ -670,7 +671,7 @@
       <div class="student-wrap">
         <div class="student-head"><div><h1>${esc(pub.title)}</h1><div class="sub">${esc(pub.subtitle || '')}${pub.blocks ? ' · ' + esc(pub.blocks) + ' Block' : ''}</div></div>
           <div class="tools">${(pub.bells || []).length && pub.bellOnStudent !== false ? '<span class="bell-chip" data-bell hidden></span>' : ''}<button class="btn" data-act="viewer-menu">Display</button>${!preview ? '<button class="btn" data-act="print">Print</button>' : ''}</div></div>
-        ${focus && !q ? `<p><a href="${esc(location.pathname + '?s=' + encodeURIComponent(state.shareToken || ''))}" style="color:var(--link)">See all days</a></p>` : ''}
+        ${focus && !q ? `<p><a href="${esc(window.ClassbookGas ? window.ClassbookGas.studentLink(state.shareToken) : location.pathname + '?s=' + encodeURIComponent(state.shareToken || ''))}"${window.ClassbookGas ? ' target="_top"' : ''} style="color:var(--link)">See all days</a></p>` : ''}
         ${today && !q ? agendaHTML(pub, today, 'student', { badge: focus ? null : 'Latest class' }) : (!today ? '<div class="empty" style="color:var(--muted)"><h2 style="color:var(--ink)">No agendas posted yet</h2><p>Check back before class.</p></div>' : '')}
         ${list}
       </div></div>`;
@@ -1141,19 +1142,20 @@
     }
     let share, editors = [];
     try { share = await store.getShare(c.id); editors = await store.listEditors(c.id); } catch (e) { toast('Couldn’t load sharing: ' + e.message); return; }
-    const base = location.origin + location.pathname;
-    const link = `${base}?s=${share.token}`; const dayLink = state.dayId ? `${link}&d=${state.dayId}` : '';
+    const gas = window.ClassbookGas;
+    const link = gas ? gas.studentLink(share.token) : `${location.origin + location.pathname}?s=${share.token}`; const dayLink = state.dayId ? `${link}&d=${state.dayId}` : '';
     openDialog('Share ' + c.title, `
-      <label class="check"><input type="checkbox" data-f="enabled" ${share.enabled ? 'checked' : ''}><span><b>Anyone with the link can view</b><br><span class="help" style="color:var(--ui-muted)">Students never sign in and can’t change anything.</span></span></label>
+      <label class="check"><input type="checkbox" data-f="enabled" ${share.enabled ? 'checked' : ''}><span><b>${gas ? 'Show this course to students' : 'Anyone with the link can view'}</b><br><span class="help" style="color:var(--ui-muted)">${gas ? 'Students at your school open your Google Site or this link. They can’t change anything.' : 'Students never sign in and can’t change anything.'}</span></span></label>
       <div class="field"><span>Course link (opens on today)</span><div class="share-link"><input readonly value="${esc(link)}"><button class="btn" data-copy="${esc(link)}">Copy</button></div></div>
       <div class="qr" data-qr="${esc(link)}"></div>
       ${dayLink ? `<div class="field"><span>Link to ${esc(fmtLong(day().date))} only</span><div class="share-link"><input readonly value="${esc(dayLink)}"><button class="btn" data-copy="${esc(dayLink)}">Copy</button></div><span class="help">For absent students or a sub plan.</span></div>` : ''}
       <p><button class="btn" data-f="regen">Make a new link</button> <span class="help" style="color:var(--ui-muted);font-size:13px">The old link stops working right away.</span></p>
-      <hr style="border:0;border-top:1px solid var(--ui-line);margin:16px 0">
+      ${gas ? `<hr style="border:0;border-top:1px solid var(--ui-line);margin:16px 0">
+      <div class="field"><span>On your Google Site</span><span class="help">In Google Sites choose <b>Insert → Embed → By URL</b>, paste this address, then click <b>Insert</b>. Students see this course there; if you share more than one course, they pick their class first.</span><div class="share-link"><input readonly value="${esc(gas.studentLink(''))}"><button class="btn" data-copy="${esc(gas.studentLink(''))}">Copy</button></div></div>` : `      <hr style="border:0;border-top:1px solid var(--ui-line);margin:16px 0">
       <div class="field"><span>Co-teachers who can edit</span>
         <ul data-f="editors" style="margin:0;padding-left:18px">${editors.map(e => `<li>${esc(e)} <button class="btn ghost small" data-rm="${esc(e)}">Remove</button></li>`).join('') || '<li style="color:var(--ui-muted)">Only you</li>'}</ul>
         <div class="share-link" style="margin-top:6px"><input type="text" data-f="email" placeholder="colleague@school.org" aria-label="Co-teacher email"><button class="btn" data-f="add">Add</button></div>
-        <span class="help">${store.kind === 'drive' ? 'They get an email from Google Drive. In their Classbook they choose “Open a course shared with me” and select both files for this course.' : 'They must also be invited as a user in Supabase (see the setup guide).'}</span></div>
+        <span class="help">${store.kind === 'drive' ? 'They get an email from Google Drive. In their Classbook they choose “Open a course shared with me” and select both files for this course.' : 'They must also be invited as a user in Supabase (see the setup guide).'}</span></div>`}
       ${store.kind === 'drive' ? '<p class="help" style="color:var(--ui-muted);font-size:13px;margin-top:12px">The student page reads a copy of this course in your Google Drive that anyone with the link can view. It never has drafts or teacher-only sections. Scheduled days are in it but stay hidden until their time, so they show up even if Classbook isn’t open then.</p>' : ''}`, null, null, {
         onMount(box, close) {
           const qr = box.querySelector('[data-qr]');
@@ -3062,7 +3064,7 @@
       ${menuGroup('pg-courses', 'Your courses', items + menuItem('new', 'plus', 'New course'))}
       ${course() ? menuGroup('pg-course', 'This course', menuItem('settings', 'sliders', 'Course settings and units') + menuItem('bells', 'bell', 'Bell schedule') + menuItem('chimes', 'bell-ring', 'Bell chimes', chimeOf(course()).sound !== 'none' ? '<span class="k on">On</span>' : '') + menuItem('calendar', 'calendar', 'School calendars', calsOf(course()).length ? `<span class="k on">${calsOf(course()).length}</span>` : '') + menuItem('countdowns', 'hourglass', 'Day countdowns', (course().countdowns || []).length ? `<span class="k">${course().countdowns.length}</span>` : '') + menuItem('shift', 'calendar-clock', 'Shift days (snow day)') + menuItem('names', 'users', 'Names and groups') + menuItem('standards', 'badge-check', 'Standards and coverage') + menuItem('nextyear', 'copy', 'Copy course to next year')) : ''}
       ${course() ? menuGroup('pg-out', 'Save and share', menuItem('exportall', 'download', 'Export', '<span class="k">Doc, Slides, Sheet, PDF</span>') + (store.kind === 'drive' ? menuItem('drive', 'cloud-upload', 'Sync and version history') : menuItem('drive', 'cloud-upload', 'Google Drive backup', drivePrefs.on ? '<span class="k on">On</span>' : ''))) : ''}
-      ${menuGroup('pg-in', 'Bring in', menuItem('gslides', 'presentation', 'Import from Google Slides') + menuItem('import', 'upload', 'Import course file') + (store.kind === 'drive' ? menuItem('openshared', 'users', 'Open a course shared with me') : ''))}
+      ${menuGroup('pg-in', 'Bring in', menuItem('gslides', 'presentation', 'Import from Google Slides') + menuItem('import', 'upload', 'Import course file') + (store.kind === 'drive' && !window.ClassbookGas ? menuItem('openshared', 'users', 'Open a course shared with me') : ''))}
       ${store.kind === 'demo' || (course() && own) ? `<div class="pg pg-danger">${store.kind === 'demo' ? menuItem('reset', 'rotate', 'Reset preview data') : ''}${course() && own ? menuItem('delete', 'trash', 'Delete this course') : ''}</div>` : ''}
     </div>`, act => {
       if (act.startsWith('go:')) { state.courseId = act.slice(3); const c = course(); state.dayId = (currentDayOf(c.days) || {}).id; state.search = ''; render(); }
@@ -3149,7 +3151,7 @@
       for (const c of clone(window.CLASSBOOK_SEED.courses)) { c.id = crypto.randomUUID ? crypto.randomUUID() : uid('c'); state.courses.push(c); await store.saveCourse(c); }
       state.courseId = state.courses[0].id; state.dayId = (currentDayOf(course().days) || {}).id; render(); toast('Loaded your agenda');
     },
-    'account': el => openPop(el, `<div class="hint">${esc((state.user || {}).email || '')}</div>${store.kind === 'drive' ? '<button class="item" data-pop="sync">Sync and version history</button><button class="item" data-pop="openshared">Open a course shared with me</button>' : ''}<button class="item" data-pop="out">Sign out</button>`, async a => {
+    'account': el => openPop(el, `<div class="hint">${esc((state.user || {}).email || '')}</div>${store.kind === 'drive' ? '<button class="item" data-pop="sync">Sync and version history</button>' + (window.ClassbookGas ? '' : '<button class="item" data-pop="openshared">Open a course shared with me</button>') : ''}${window.ClassbookGas ? '' : '<button class="item" data-pop="out">Sign out</button>'}`, async a => {
       if (a === 'sync') syncDialog();
       if (a === 'openshared') openSharedCourse();
       if (a === 'out') {
@@ -3635,6 +3637,16 @@
 
   // Starts the app: sign-in check, loads courses, picks the course and day, renders.
   async function boot() {
+    const gas = window.CLASSBOOK_GAS;
+    if (gas && gas.role === 'student' && !state.shareToken) {
+      const list = gas.courses || [];
+      if (list.length === 1) state.shareToken = list[0].id;
+      else {
+        root.innerHTML = `<div class="empty gas-pick"><h2>${list.length ? 'Choose your class' : 'Nothing to show yet'}</h2>${list.length ? `<div class="gas-list">${list.map(x => `<button class="btn" data-gaspick="${esc(x.id)}">${esc(x.title)}</button>`).join('')}</div>` : '<p>Your teacher hasn’t shared an agenda here yet. Check back soon.</p>'}</div>`;
+        root.querySelectorAll('[data-gaspick]').forEach(b => b.addEventListener('click', () => { state.shareToken = b.dataset.gaspick; boot(); }));
+        return;
+      }
+    }
     if (state.shareToken) {
       if (store.kind === 'demo') { state.sharedError = 'Student links work once Classbook is deployed.'; render(); return; }
       render(); await loadShared();

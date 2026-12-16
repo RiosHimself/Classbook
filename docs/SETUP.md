@@ -15,6 +15,12 @@ Classbook is your class agenda app. Teachers sign in and edit; students open a l
 
 Setup takes about 15 minutes, once for the whole school. You don't need GitHub, coding tools or a text editor: a setup wizard walks you through it.
 
+## Easiest: Classbook on a Google Site
+
+No website to host and no Google Cloud setup: Classbook runs on Google's servers as an Apps Script web app, and you embed it in a Google Site. Each teacher sets up their own copy in about 10 minutes, and students view it on the site. Follow **apps-script/SETUP-GOOGLE-SITES.md**.
+
+Use one of the setups below instead if you want co-teachers on the same course, offline editing, or students without school Google accounts.
+
 ## Quick setup with the wizard (recommended)
 
 1. Go to **app.netlify.com/drop** and drag the whole **`site`** folder onto the page. (Netlify asks you to sign up or claim the site so it stays online; signing in with Google is fine.) In a few seconds you get an address like `https://random-name-123.netlify.app`. To make it nicer, open **Site configuration → Change site name**, for example `my-classbook`.
@@ -40,6 +46,7 @@ The two sections below are the same setup done by hand, step by step, if you'd r
 | Folder or file | What it's for |
 | --- | --- |
 | `site/` | The website. This is the folder you upload to Netlify. Upload all of it, including its `data` folder (that's where the brand logos are). |
+| `apps-script/` | The Google Sites version: `Code.gs`, `appsscript.json`, the app as one file (`Classbook.html`) and its setup guide. |
 | `site/setup.html` | The setup wizard. It opens by itself until the site is set up. |
 | `site/config.js` | Where your settings go: where courses are kept and your Google or Supabase values. The wizard fills it in for you. |
 | `supabase/` | Only for Setup B: sets up the database, its security rules and picture storage. |

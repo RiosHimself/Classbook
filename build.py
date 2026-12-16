@@ -14,7 +14,7 @@ R = pathlib.Path(__file__).parent; S = R / 'src'; D = R / 'dist'
 head = (S / 'head.html').read_text()
 css = (S / 'styles.css').read_text()
 # Script order matters: later files use globals defined by earlier ones (icons → themes → slides → Google helpers → storage → app).
-js = {n: (S / n).read_text() for n in ['icons.js', 'standards-lib.js', 'themes.js', 'slides.js', 'google.js', 'gdrive.js', 'gslides.js', 'gslides-sample.js', 'drivestore.js', 'store.js', 'app.js']}
+js = {n: (S / n).read_text() for n in ['icons.js', 'standards-lib.js', 'themes.js', 'slides.js', 'google.js', 'gas.js', 'gdrive.js', 'gslides.js', 'gslides-sample.js', 'drivestore.js', 'store.js', 'app.js']}
 # The sample courses (AP Cybersecurity and Computer Science) that a new account can load with one click.
 seed = (R / 'data' / 'seed.js').read_text()
 shutil.rmtree(D, ignore_errors=True); (D / 'site' / 'js').mkdir(parents=True); (D / 'site' / 'data').mkdir()
@@ -136,3 +136,30 @@ setup_body = '<header class="top"><span class="mark" aria-hidden="true">C</span>
 # files.json: every file of the site, so the wizard can hand back the whole site as one zip.
 site_files = sorted(str(f.relative_to(D / 'site')).replace(os.sep, '/') for f in (D / 'site').rglob('*') if f.is_file())
 (D / 'site' / 'files.json').write_text(json.dumps(site_files + ['files.json']))
+
+
+# ---- the Google Sites version: one HTML file that the Apps Script web app (apps-script/Code.gs) serves ----
+# Code.gs puts window.CLASSBOOK_GAS where the marker is. No logo set inside (Code.gs fetches it when needed)
+# and no outside scripts, so it works on school networks that block other sites. It's written into the
+# repository's apps-script folder too, because Code.gs loads it from GitHub.
+gas_order = ['icons.js', 'standards-lib.js', 'themes.js', 'slides.js', 'google.js', 'gas.js', 'gdrive.js', 'gslides.js', 'drivestore.js', 'store.js', 'app.js']
+gas_html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+{head}<style>
+{css}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>/*__CLASSBOOK_GAS__*/</script>
+<script>window.CLASSBOOK_CONFIG = {{ STORAGE: 'drive', GOOGLE_CLIENT_ID: 'apps-script' }};</script>
+<script>{safe(seed)}</script>
+""" + ''.join(f'<script>{safe(js[n])}</script>\n' for n in gas_order) + """</body>
+</html>
+"""
+(D / 'apps-script').mkdir(exist_ok=True)
+for name in ['Code.gs', 'appsscript.json']: shutil.copy(R / 'apps-script' / name, D / 'apps-script' / name)
+(D / 'apps-script' / 'Classbook.html').write_text(gas_html)
+(R / 'apps-script' / 'Classbook.html').write_text(gas_html)
+print('built', len(gas_html), 'bytes Google Sites version')

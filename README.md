@@ -46,6 +46,7 @@ A Google Slides agenda deck works until it reaches 80 slides: finding last Tuesd
 ## Try it
 
 - **No setup:** run `python3 build.py` and open `dist/preview.html` in a browser. The preview keeps everything in that browser and uses sample data in place of Google.
+- **On a Google Site, no hosting:** follow [apps-script/SETUP-GOOGLE-SITES.md](apps-script/SETUP-GOOGLE-SITES.md). Each teacher pastes two files into a new Apps Script project, deploys it as a web app and embeds it in a Google Site, in about 10 minutes, with no Google Cloud project or keys.
 - **For real use:** drag `dist/site` onto [Netlify Drop](https://app.netlify.com/drop) and open the address. A setup wizard opens and walks you through connecting Google or Supabase, checking each value as you paste it, then hands back the site with `config.js` filled in (see the [setup guide](docs/SETUP.md)). It takes about 15 minutes, and you pick where courses are stored:
   - **Google Drive (recommended):** each teacher's courses sync to their own Drive. No database, works offline.
   - **Supabase:** a free hosted Postgres database with email sign-in.
@@ -87,6 +88,7 @@ src/            app source: app.js (UI), store.js and drivestore.js (storage), g
                 gslides.js (Google), slides.js (slide editor), themes.js, styles.css, icons and standards data,
                 setup.js and setup.css (the setup wizard, setup.html)
 data/           made-up sample courses (seed.js) and the Simple Icons set (simple-icons.json.gz)
+apps-script/    the Google Sites version: Code.gs, appsscript.json, Classbook.html (built) and its setup guide
 tools/          update_simple_icons.py: refresh the bundled logos from github.com/simple-icons/simple-icons
 supabase/       schema.sql (tables, row-level security, functions) and images.sql (picture storage)
 import/         Apps Script exporter for Google Slides agenda decks

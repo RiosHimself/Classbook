@@ -9,6 +9,7 @@ window.ClassbookDriveStore = function (cfg, publicView, visibleNow) {
   const SCOPE = 'https://www.googleapis.com/auth/drive.file';
   const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
   const G = () => window.ClassbookGoogle;
+  const GAS = window.ClassbookGas; // set when Classbook runs as a Google Apps Script web app (see gas.js)
   const LAST = 'classbook.drive.account', cacheKey = email => 'classbook.drive.cache.v1:' + email;
   const clone = o => JSON.parse(JSON.stringify(o));
   const q = s => encodeURIComponent(s);
@@ -155,7 +156,10 @@ window.ClassbookDriveStore = function (cfg, publicView, visibleNow) {
     account: () => account,
     async init() {
       try { account = JSON.parse(localStorage.getItem(LAST) || 'null'); } catch (e) { account = null; }
+      if (account && GAS && account.email !== GAS.info.email) account = null; // a different teacher on this computer
       if (account) { load(account.email); G().setHint(account.email); setStatus(!navigator.onLine ? 'offline' : G().tokenNow(SCOPE) ? 'ok' : 'connect'); }
+      // In the Apps Script version Google already knows the teacher, so there's no sign-in step.
+      if (!account && GAS && GAS.info.role === 'teacher') { try { await this.signIn(); } catch (e) { /* shown as "Connect" */ } }
       return { user: account };
     },
     // Called from the sign-in button: opens Google's sign-in window.
@@ -205,6 +209,7 @@ window.ClassbookDriveStore = function (cfg, publicView, visibleNow) {
       return this.getShare(id);
     },
     async loadShared(token) {
+      if (GAS) { const text = await GAS.run('getStudentCourse', String(token || '')); return text ? visibleNow(JSON.parse(text)) : null; }
       if (!cfg.GOOGLE_API_KEY) throw new Error('This Classbook is missing its Google API key (see the setup guide).');
       if (!/^[\w-]{10,}$/.test(token || '')) return null;
       const r = await fetch(`${API}/files/${encodeURIComponent(token)}?alt=media&key=${encodeURIComponent(cfg.GOOGLE_API_KEY)}`);
@@ -234,6 +239,7 @@ window.ClassbookDriveStore = function (cfg, publicView, visibleNow) {
     },
     // A co-teacher opens a course shared with them, once, with Google's file picker (this is what lets Classbook read it).
     async openShared() {
+      if (GAS) throw new Error('In the Google Sites version, each teacher keeps their own copy of Classbook. To co-teach, export the course (course menu → Export → Course file) and send it to your co-teacher to import.');
       if (!cfg.GOOGLE_API_KEY || !cfg.GOOGLE_APP_ID) throw new Error('Opening shared courses needs the Google API key and project number in config.js (see the setup guide).');
       const token = await G().getToken(SCOPE);
       await new Promise((res, rej) => { if (window.google && google.picker) return res(); const s = document.createElement('script'); s.src = 'https://apis.google.com/js/api.js'; s.onload = () => window.gapi.load('picker', { callback: res, onerror: () => rej(new Error('Couldn’t load Google’s file picker.')) }); s.onerror = () => rej(new Error('Couldn’t load Google’s file picker.')); document.head.appendChild(s); });
@@ -267,13 +273,14 @@ window.ClassbookDriveStore = function (cfg, publicView, visibleNow) {
     },
     // Pictures: a file in the Classbook folder that anyone with the link can view, shown through the Drive API.
     async uploadImage(courseId, blob, ext) {
-      if (!cfg.GOOGLE_API_KEY) throw new Error('Pictures need the Google API key in config.js (see the setup guide).');
+      if (!GAS && !cfg.GOOGLE_API_KEY) throw new Error('Pictures need the Google API key in config.js (see the setup guide).');
       const parent = await folder(true);
       const meta = { name: `Classbook picture ${new Date().toISOString().slice(0, 10)}.${ext || 'webp'}`, parents: [parent], appProperties: { classbook: 'picture', classbookCourse: String(courseId) } };
       const b = 'cb' + Math.random().toString(36).slice(2);
       const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${blob.type || 'image/webp'}\r\n\r\n`, blob, `\r\n--${b}--`]);
       const r = await call(`${UP}/files?uploadType=multipart&fields=id`, { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body }, true);
       await makePublic(r.id, true);
+      if (GAS) return `https://lh3.googleusercontent.com/d/${r.id}=w2000`; // a public Drive picture, no API key needed
       return `${API}/files/${r.id}?alt=media&key=${encodeURIComponent(cfg.GOOGLE_API_KEY)}`;
     },
     // Version history of a course: Drive keeps earlier versions of the course file.

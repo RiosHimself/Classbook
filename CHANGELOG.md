@@ -22,5 +22,6 @@ First public release.
   - Export to Slides (styled), Docs, Sheets, CSV and print.
   - Drive backup.
 - **Storage:** Google Drive (local-first sync, conflicts, version history) or Supabase.
+- **Google Sites version:** Classbook as an Apps Script web app that runs as the teacher, embedded in a Google Site. Google handles sign-in, courses sync to the teacher's Drive, and everyone else at the school gets the student page. No hosting, Cloud project or keys.
 - **Setup wizard:** a new site opens `setup.html`, which links to each Google Cloud or Supabase page, gives Copy buttons for the values to paste there, checks each value live, and downloads the site as a zip with `config.js` filled in.
 - **Look:** 32 contrast-checked themes, 20 fonts, 400+ built-in icons, and every Simple Icons logo (3,400+), bundled so they work on filtered school networks, for section icons or inline in text.

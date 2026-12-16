@@ -28,6 +28,10 @@ The site also has a separate page, `setup.html` (`setup.js`, `setup.css`): the s
 
 At the end it fetches every file listed in `files.json` (written by `build.py`), swaps in the new `config.js`, and builds an uncompressed zip in the browser for Netlify. It then polls `config.js` until the new values are live.
 
+### The Google Sites version (`apps-script/`, `gas.js`)
+
+`Code.gs` serves `Classbook.html` (built by `build.py`: the app in one file, without the logo set or outside scripts) as an Apps Script web app that runs as the teacher who deployed it. `doGet` puts `window.CLASSBOOK_GAS` on the page: the visitor's role (teacher when `Session.getActiveUser()` is the deploying account, otherwise student), the web app's address, and the courses students can see. `gas.js` then replaces `ClassbookGoogle` so that the teacher's browser gets access tokens from `getToken()` (`ScriptApp.getOAuthToken()`, refused for anyone else). Because of that, `drivestore.js`, the Slides import, Google Calendar and the exports run unchanged, with no sign-in window. Students never get a token. Their page calls `listStudentCourses()` and `getStudentCourse(id)`, which read only student copies that Classbook made and that are shared, with a short cache. `Code.gs` loads `Classbook.html` from the project if there's a file by that name, otherwise from this repository on GitHub, and fetches the logo set the same way, so the school's network never needs to reach anything but Google.
+
 `app.js` is one function holding the app. Its sections are marked with `/* ---- name ---- */` headers, and its top comment lists them.
 
 ## Data model
